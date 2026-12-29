@@ -6,7 +6,7 @@
 
 **A native Spotify client in Rust, dressed in liquid glass.**
 
-Plays music by itself. No browser engine, no official app running in the background.
+Your library, search and playback controls in a fast native window. No browser engine.
 
 [![Download for macOS](https://img.shields.io/badge/Download-macOS-50f6bc?style=for-the-badge&logo=apple&logoColor=white&labelColor=041d20)](https://github.com/sharapajura-beep/Volna/releases/latest/download/Volna-macOS.dmg)
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-50f6bc?style=for-the-badge&labelColor=041d20)](https://github.com/sharapajura-beep/Volna/releases/latest/download/Volna-Windows-Setup.exe)
@@ -17,9 +17,12 @@ Plays music by itself. No browser engine, no official app running in the backgro
 
 </div>
 
+> [!WARNING]
+> **Built-in playback does not work for many accounts, including Premium ones.** Spotify is phasing out the audio keys that librespot-based players need, so tracks load but stay silent (`error audio key 0 1`). Volna cannot fix this on its side. See [librespot issue #1649](https://github.com/librespot-org/librespot/issues/1649).
+
 ## Install
 
-You need a **Spotify Premium** account to play music through Volna.
+Playback requires a **Spotify Premium** account.
 
 ### macOS
 
@@ -46,12 +49,12 @@ The interface is currently in Russian.
 
 ## Features
 
-- **Built-in playback.** Volna streams through [librespot](https://github.com/librespot-org/librespot) and appears in Spotify Connect as its own device.
+- **Built-in playback.** Volna streams through [librespot](https://github.com/librespot-org/librespot) and appears in Spotify Connect as its own device, on accounts where Spotify still allows it.
 - **Your library.** Liked songs, albums, playlists and recently played tracks, all with cover art.
 - **Search that widens by itself.** Volna checks your library as you type. If nothing matches, it searches all of Spotify. Press <kbd>Enter</kbd> to search Spotify right away.
 - **Spotify Connect.** Move playback to your phone, speaker or computer from the player bar.
 - **Liquid glass.** GPU shaders refract and blur the window background, highlights follow the cursor, and colors come from the current album cover.
-- **Keeps working under rate limits.** When the Spotify Web API asks clients to wait, liked songs, albums, search and playback continue through the built-in player session.
+- **Keeps working under rate limits.** When the Spotify Web API asks clients to wait, liked songs, albums and search continue through the built-in player session.
 
 | Shortcut | Action |
 | --- | --- |
