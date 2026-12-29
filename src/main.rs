@@ -5,6 +5,7 @@ mod backend;
 mod config;
 mod library;
 mod player;
+mod soloist;
 mod spotify_api;
 mod ui;
 

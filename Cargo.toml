@@ -1,6 +1,6 @@
 [package]
 name = "volna"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -26,6 +26,8 @@ librespot-playback = "0.8"
 librespot-oauth = "0.8"
 librespot-protocol = "0.8"
 protobuf = "3.7"
+tokio-tungstenite = "0.28"
+futures-util = { version = "0.3", features = ["sink"] }
 librespot-metadata = "0.8"
 egui_glass = { path = "vendor/egui_glass" }
 

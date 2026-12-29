@@ -3,6 +3,7 @@ mod glass;
 mod motion;
 mod player_bar;
 mod search;
+mod setup;
 use crate::library::albums_from_tracks;
 use crate::spotify_api::Album;
 use draw::{area, button, cover, icon, label, nav};
@@ -17,6 +18,7 @@ use eframe::egui::{self, Color32, CornerRadius, RichText, Stroke, Vec2};
 use crate::backend::{BackendCommand, BackendEvent, BackendHandle, ViewContent};
 use crate::config::AppSettings;
 use crate::player::EmbeddedPlayerStatus;
+use crate::soloist;
 use crate::spotify_api::{Device, PlaybackState, Playlist, Track, UserProfile};
 
 const BG_MAIN: Color32 = Color32::from_rgb(10, 16, 23);
@@ -90,6 +92,9 @@ pub struct VolnaApp {
     show_devices_popup: bool,
 
     embedded_status: EmbeddedPlayerStatus,
+    soloist: Option<soloist::Status>,
+    show_setup: bool,
+    soloist_key: String,
     retry_at: Option<Instant>,
     toast: Option<Toast>,
 }
@@ -131,6 +136,9 @@ impl VolnaApp {
             devices: Vec::new(),
             show_devices_popup: false,
             embedded_status: EmbeddedPlayerStatus::Disconnected,
+            soloist: None,
+            show_setup: false,
+            soloist_key: String::new(),
             retry_at: None,
             toast: None,
         }
@@ -206,6 +214,25 @@ impl VolnaApp {
                 BackendEvent::EmbeddedPlayerStatus(status) => {
                     self.embedded_status = status;
                 }
+                BackendEvent::Soloist(status) => {
+                    use soloist::Status::*;
+                    match status {
+                        // Ask once after sign-in and again when pairing is due.
+                        NeedsKey if self.soloist != Some(NeedsKey) => self.show_setup = true,
+                        NeedsPairing => self.show_setup = true,
+                        Ready if self.soloist == Some(NeedsPairing) => {
+                            self.show_setup = false;
+                            self.toast = Some(Toast {
+                                message: "Плеер готов. Включайте музыку!".into(),
+                                is_error: false,
+                                until: Instant::now() + Duration::from_secs(5),
+                            });
+                        }
+                        _ => {}
+                    }
+                    self.soloist = Some(status);
+                }
+                BackendEvent::SoloistSetup => self.show_setup = true,
                 BackendEvent::LikeUpdated { track_id, liked } => {
                     self.backend.send(BackendCommand::LoadLikedSongs);
                     if liked {
@@ -235,6 +262,9 @@ impl VolnaApp {
                 BackendEvent::LoggedOut => {
                     self.transition = motion::Transition::default();
                     self.show_devices_popup = false;
+                    self.show_setup = false;
+                    self.soloist = None;
+                    self.soloist_key.clear();
                     self.retry_at = None;
                     self.profile = None;
                     self.liked = None;
@@ -416,6 +446,10 @@ impl VolnaApp {
     }
 }
 impl eframe::App for VolnaApp {
+    fn on_exit(&mut self) {
+        soloist::stop();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.process_events();
         let artwork = self
@@ -447,6 +481,7 @@ impl eframe::App for VolnaApp {
             self.render_player_bar(ui);
             self.render_sidebar(ui);
             self.render_main_content(ui);
+            self.render_setup(ui);
         }
     }
 }
@@ -719,11 +754,14 @@ impl VolnaApp {
             .as_ref()
             .map(|p| p.label())
             .unwrap_or("Spotify");
-        let (status, color) = match &self.embedded_status {
-            EmbeddedPlayerStatus::Ready { .. } => ("Плеер подключён", MINT),
-            EmbeddedPlayerStatus::Connecting => ("Подключение…", TEXT_MUTED),
-            EmbeddedPlayerStatus::Disconnected => ("Плеер выключен", TEXT_MUTED),
-            EmbeddedPlayerStatus::Error(_) => ("Подключить снова", ERR_RED),
+        let (status, color) = match (&self.soloist, &self.embedded_status) {
+            (Some(status), _) => setup::summary(status),
+            (None, status) => match status {
+                EmbeddedPlayerStatus::Ready { .. } => ("Плеер подключён", MINT),
+                EmbeddedPlayerStatus::Connecting => ("Подключение…", TEXT_MUTED),
+                EmbeddedPlayerStatus::Disconnected => ("Плеер выключен", TEXT_MUTED),
+                EmbeddedPlayerStatus::Error(_) => ("Подключить снова", ERR_RED),
+            },
         };
         let c = r.left_center() + vec2(21., 0.);
         draw::monogram(ui, c, 18., profile, MINT);
@@ -743,7 +781,16 @@ impl VolnaApp {
             11.5,
             if color == ERR_RED { color } else { TEXT_MUTED },
         );
-        if let EmbeddedPlayerStatus::Error(err) = &self.embedded_status
+        if self.soloist.is_some() {
+            if ui
+                .interact(line, ui.scope_id().with("setup"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Настройка плеера")
+                .clicked()
+            {
+                self.show_setup = true;
+            }
+        } else if let EmbeddedPlayerStatus::Error(err) = &self.embedded_status
             && ui
                 .interact(line, ui.scope_id().with("retry"), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1230,15 +1277,8 @@ impl VolnaApp {
     fn play(&self, tracks: &[Track], index: usize, context: Option<&str>) {
         self.backend.send(BackendCommand::PlayTrackInContext {
             context_uri: context.map(str::to_string),
-            track_uris: context.is_none().then(|| {
-                tracks
-                    .iter()
-                    .skip(index)
-                    .take(100)
-                    .map(|t| t.uri.clone())
-                    .collect()
-            }),
-            offset_uri: context.map(|_| tracks[index].uri.clone()),
+            tracks: tracks.iter().map(|t| t.uri.clone()).collect(),
+            index,
         });
     }
 }

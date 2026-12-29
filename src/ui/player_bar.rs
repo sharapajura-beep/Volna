@@ -24,6 +24,7 @@ impl VolnaApp {
             "device",
             if active { MINT } else { TEXT_MUTED },
         );
+        let plays_here = self.plays_here();
         egui::Popup::from_response(&response)
             .open_bool(&mut self.show_devices_popup)
             .align(egui::emath::RectAlign::TOP_END)
@@ -50,7 +51,13 @@ impl VolnaApp {
                     egui::ScrollArea::vertical()
                         .max_height(172.)
                         .show(ui, |ui| {
-                            if self.devices.is_empty() {
+                            if self.soloist == Some(soloist::Status::Ready)
+                                && nav(ui, "device", "Этот компьютер", plays_here, None)
+                            {
+                                self.backend.send(BackendCommand::PlayHere);
+                                ui.close();
+                            }
+                            if self.devices.is_empty() && self.soloist.is_none() {
                                 let text = match &self.embedded_status {
                                     EmbeddedPlayerStatus::Ready { device_name, .. } => {
                                         format!("На этом компьютере доступен {device_name}")
@@ -63,6 +70,10 @@ impl VolnaApp {
                                 ui.label(RichText::new(text).size(13.).color(TEXT_MUTED));
                             }
                             for dev in &self.devices {
+                                // Already listed as this computer.
+                                if self.soloist.is_some() && dev.name == self.settings.device_name {
+                                    continue;
+                                }
                                 let name = format!("{} · {}", dev.name, dev.device_type);
                                 if nav(ui, "device", &name, dev.is_active, None)
                                     && let Some(id) = &dev.id

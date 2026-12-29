@@ -6240,7 +6240,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "volna"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "directories",
@@ -6248,6 +6248,7 @@ dependencies = [
  "egui",
  "egui_extras",
  "egui_glass",
+ "futures-util",
  "image",
  "librespot-connect",
  "librespot-core",
@@ -6261,6 +6262,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "tokio",
+ "tokio-tungstenite",
  "winresource",
 ]
 

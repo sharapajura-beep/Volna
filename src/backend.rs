@@ -8,6 +8,7 @@ use crate::auth::{login_with_browser_blocking, needs_refresh, refresh_access_tok
 use crate::config::{AppSettings, StoredAuth, clear_auth, load_auth, load_settings, save_settings};
 use crate::library;
 use crate::player::{EmbeddedPlayer, EmbeddedPlayerStatus};
+use crate::soloist::{self, Soloist};
 use crate::spotify_api::{
     Album, Device, PlaybackState, Playlist, SearchResults, SpotifyApi, Track, UserProfile,
 };
@@ -25,8 +26,8 @@ pub enum BackendCommand {
     Search(String),
     PlayTrackInContext {
         context_uri: Option<String>,
-        track_uris: Option<Vec<String>>,
-        offset_uri: Option<String>,
+        tracks: Vec<String>,
+        index: usize,
     },
     PlayContext {
         context_uri: String,
@@ -47,6 +48,10 @@ pub enum BackendCommand {
         currently_liked: bool,
     },
     RestartEmbeddedPlayer,
+    SaveSoloistKey(String),
+    StartSoloist,
+    /// Moves playback to this computer.
+    PlayHere,
 }
 
 #[derive(Debug, Clone)]
@@ -88,6 +93,9 @@ pub enum BackendEvent {
     PlaybackUpdated(Option<PlaybackState>),
     DevicesUpdated(Vec<Device>),
     EmbeddedPlayerStatus(EmbeddedPlayerStatus),
+    Soloist(soloist::Status),
+    /// A track was chosen before the player was set up.
+    SoloistSetup,
     LikeUpdated {
         track_id: String,
         liked: bool,
@@ -123,7 +131,7 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
             .timeout(Duration::from_secs(20))
             .build()
             .unwrap_or_default();
-        let api = SpotifyApi::new(http.clone());
+        let api = Arc::new(SpotifyApi::new(http.clone()));
         let embedded = Arc::new(EmbeddedPlayer::new());
 
         let mut settings = load_settings();
@@ -136,6 +144,50 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
             ctx.request_repaint();
         };
 
+        // Spotify refuses audio keys to librespot, so Soloist plays wherever it is available.
+        let mut player: Option<Soloist> = None;
+        let (player_tx, mut player_rx) =
+            tokio_mpsc::unbounded_channel::<anyhow::Result<Option<Soloist>>>();
+        let mut player_starting = false;
+        let start_soloist = |name: String, key: Option<String>| {
+            let done = player_tx.clone();
+            let events = event_tx.clone();
+            let ctx = ctx.clone();
+            tokio::spawn(async move {
+                let report = |status| {
+                    let _ = events.send(BackendEvent::Soloist(status));
+                    ctx.request_repaint();
+                };
+                let result = async {
+                    if let Some(key) = key {
+                        soloist::save_key(&key).await?;
+                    }
+                    soloist::start(&name, report).await
+                }
+                .await;
+                let _ = done.send(result);
+            });
+        };
+
+        // Connecting can take many seconds, and playback must keep responding meanwhile.
+        let (device_tx, mut device_rx) = tokio_mpsc::unbounded_channel::<Option<String>>();
+        let connect_library = |token: String, name: String| {
+            let api = api.clone();
+            let embedded = embedded.clone();
+            let device = device_tx.clone();
+            let events = event_tx.clone();
+            let ctx = ctx.clone();
+            tokio::spawn(async move {
+                let emit = |event| {
+                    let _ = events.send(event);
+                    ctx.request_repaint();
+                };
+                let _ = device.send(start_embedded_player(&embedded, &token, &name, &emit).await);
+                load_library(&api, &embedded, &token, &emit).await;
+            })
+        };
+        let mut connecting: Option<tokio::task::JoinHandle<()>> = None;
+
         let mut startup = Startup::Ready;
         let mut local=PlaybackState::default();
         let mut last_limit = None;
@@ -145,6 +197,24 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
         loop {
             tokio::select! {
                 Some(cmd) = cmd_rx.recv() => {
+                    if let Some(player) = &mut player
+                        && player.logged_in
+                        && (player.active || active_device_id.is_none())
+                        && player.handle(&cmd)
+                    {
+                        continue;
+                    }
+                    if soloist::supported()
+                        && active_device_id.is_none()
+                        && matches!(
+                            cmd,
+                            BackendCommand::PlayTrackInContext { .. }
+                                | BackendCommand::PlayContext { .. }
+                        )
+                    {
+                        emit(BackendEvent::SoloistSetup);
+                        continue;
+                    }
                     // Leave remote devices under Web API control. The local player can
                     // handle transport commands while Spotify throttles the Web API.
                     if embedded_device_id.is_some()
@@ -203,8 +273,32 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
                                 let _ = tx.send(res);
                             });
                         }
+                        BackendCommand::SaveSoloistKey(key) => {
+                            if !player_starting {
+                                player = None;
+                                player_starting = true;
+                                emit(BackendEvent::Soloist(soloist::Status::Starting));
+                                start_soloist(settings.device_name.clone(), Some(key));
+                            }
+                        }
+                        BackendCommand::StartSoloist => {
+                            if !player_starting && player.is_none() {
+                                player_starting = true;
+                                start_soloist(settings.device_name.clone(), None);
+                            }
+                        }
+                        BackendCommand::PlayHere => {
+                            if let Some(player) = &player {
+                                player.activate();
+                            }
+                        }
                         BackendCommand::Logout => {
+                            if let Some(old) = connecting.take() {
+                                old.abort();
+                            }
                             embedded.stop().await;
+                            player = None;
+                            soloist::forget();
                             embedded_device_id = None;
                             active_device_id = None;
                             auth = None;
@@ -215,14 +309,11 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
                         }
                         BackendCommand::RestartEmbeddedPlayer => {
                             if let Some(token) = ensure_valid_token(&http, &mut auth, &emit).await {
-                                start_embedded_player(
-                                    &embedded,
-                                    &token,
-                                    &settings.device_name,
-                                    &mut embedded_device_id,
-                                    &emit,
-                                ).await;
-                                load_library(&api, &embedded, &token, &emit).await;
+                                if let Some(old) = connecting.take() {
+                                    old.abort();
+                                }
+                                connecting =
+                                    Some(connect_library(token, settings.device_name.clone()));
                             }
                         }
                         BackendCommand::LoadHome => {
@@ -299,18 +390,19 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
                                 }
                             }
                         }
-                        BackendCommand::PlayTrackInContext { context_uri, track_uris, offset_uri } => {
+                        BackendCommand::PlayTrackInContext { context_uri, tracks, index } => {
                             if let Some(token) = ensure_valid_token(&http, &mut auth, &emit).await {
                                 let target = resolve_target_device(&api, &token, &active_device_id, &embedded_device_id).await;
-                                let uri_refs: Option<Vec<&str>> = track_uris
-                                    .as_ref()
-                                    .map(|v| v.iter().map(|s| s.as_str()).collect());
+                                let uri_refs: Option<Vec<&str>> = context_uri.is_none().then(|| {
+                                    tracks.iter().skip(index).take(100).map(String::as_str).collect()
+                                });
+                                let offset_uri = context_uri.as_ref().and(tracks.get(index));
                                 if let Err(e) = api.play_context(
                                     &token,
                                     target.as_deref(),
                                     context_uri.as_deref(),
                                     uri_refs,
-                                    offset_uri.as_deref(),
+                                    offset_uri.map(String::as_str),
                                 ).await {
                                     emit_err(&emit, "Не удалось запустить воспроизведение", e);
                                 } else {
@@ -465,22 +557,69 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
                         _=>{}
                     }
                 }
+                Some(id) = device_rx.recv() => embedded_device_id = id,
+                Some(result) = player_rx.recv() => {
+                    player_starting = false;
+                    match result {
+                        // Signed out while the player was starting.
+                        Ok(_) if auth.is_none() => {}
+                        Ok(Some(started)) => player = Some(started),
+                        Ok(None) => emit(BackendEvent::Soloist(soloist::Status::NeedsKey)),
+                        Err(err) => emit(BackendEvent::Soloist(soloist::Status::Error(
+                            err.to_string(),
+                        ))),
+                    }
+                }
+                event = next_player_event(&mut player) => {
+                    match (event, &mut player) {
+                        (Some(event), Some(current)) => match current.apply(&event) {
+                            soloist::Update::Nothing => {}
+                            soloist::Update::Playback => {
+                                if current.active {
+                                    active_device_id = None;
+                                    emit(BackendEvent::PlaybackUpdated(Some(current.snapshot())));
+                                }
+                            }
+                            soloist::Update::Login => {
+                                if current.active {
+                                    active_device_id = None;
+                                }
+                                emit(BackendEvent::Soloist(if current.logged_in {
+                                    soloist::Status::Ready
+                                } else {
+                                    soloist::Status::NeedsPairing
+                                }));
+                            }
+                            soloist::Update::Error(err) => {
+                                emit_err(&emit, "Плеер", anyhow::anyhow!(err));
+                            }
+                        },
+                        _ => {
+                            player = None;
+                            emit(BackendEvent::Soloist(soloist::Status::Error(
+                                "Плеер остановился".into(),
+                            )));
+                        }
+                    }
+                }
                 Some(login_res) = login_rx.recv() => {
                     match login_res {
                         Ok(stored) => {
+                            if soloist::supported() && player.is_none() && !player_starting {
+                                player_starting = true;
+                                start_soloist(settings.device_name.clone(), None);
+                            }
                             local=PlaybackState::default();
                             last_limit = None;
                             emit(BackendEvent::Authenticated(settings.clone()));
                             startup = Startup::Profile;
                             let token = &auth.insert(stored).access_token;
-                            tokio::join!(
-                                async {
-                                    start_embedded_player(&embedded, token, &settings.device_name,
-                                        &mut embedded_device_id, &emit).await;
-                                    load_library(&api, &embedded, token, &emit).await;
-                                },
-                                startup.load(&api, token, &emit),
-                            );
+                            if let Some(old) = connecting.take() {
+                                old.abort();
+                            }
+                            connecting =
+                                Some(connect_library(token.clone(), settings.device_name.clone()));
+                            startup.load(&api, token, &emit).await;
                             poll_interval.reset_immediately();
                         }
                         Err(e) => {
@@ -497,14 +636,21 @@ pub fn spawn_backend(rt: tokio::runtime::Runtime, ctx: egui::Context) -> Backend
                         && let Some(token) = ensure_valid_token(&http, &mut auth, &emit).await
                     {
                         startup.load(&api, &token, &emit).await;
-                        if startup == Startup::Ready {
+                        // Soloist reports its own state, so spare the Web API limit.
+                        if startup == Startup::Ready
+                            && !player.as_ref().is_some_and(|p| p.active)
+                        {
                             poll_playback_once(&api, &token, &mut active_device_id, &emit).await;
                         }
                     }
                 }
             }
             if startup == Startup::Unauthorized {
+                if let Some(old) = connecting.take() {
+                    old.abort();
+                }
                 embedded.stop().await;
+                player = None;
                 auth = None;
                 active_device_id = None;
                 embedded_device_id = None;
@@ -664,27 +810,31 @@ async fn start_embedded_player(
     embedded: &EmbeddedPlayer,
     token: &str,
     device_name: &str,
-    embedded_device_id: &mut Option<String>,
     emit: &impl Fn(BackendEvent),
-) {
+) -> Option<String> {
     emit(BackendEvent::EmbeddedPlayerStatus(
         EmbeddedPlayerStatus::Connecting,
     ));
-    let started = tokio::time::timeout(Duration::from_secs(20), embedded.start(token, device_name))
-        .await
-        .unwrap_or_else(|_| Err(anyhow::anyhow!("Spotify Connect не ответил за 20 секунд")));
+    let started = tokio::time::timeout(
+        Duration::from_secs(20),
+        embedded.start(token, device_name, !soloist::supported()),
+    )
+    .await
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("Spotify Connect не ответил за 20 секунд")));
     match started {
         Ok(status) => {
-            if let EmbeddedPlayerStatus::Ready { ref device_id, .. } = status {
-                *embedded_device_id = Some(device_id.clone());
-            }
+            let id = match &status {
+                EmbeddedPlayerStatus::Ready { device_id, .. } => Some(device_id.clone()),
+                _ => None,
+            };
             emit(BackendEvent::EmbeddedPlayerStatus(status));
+            id
         }
         Err(e) => {
-            *embedded_device_id = None;
             emit(BackendEvent::EmbeddedPlayerStatus(
                 EmbeddedPlayerStatus::Error(e.to_string()),
             ));
+            None
         }
     }
 }
@@ -746,6 +896,13 @@ async fn resolve_target_device(
     embedded_device_id.clone()
 }
 
+async fn next_player_event(player: &mut Option<Soloist>) -> Option<serde_json::Value> {
+    match player {
+        Some(player) => player.next_event().await,
+        None => std::future::pending().await,
+    }
+}
+
 async fn poll_playback_once(
     api: &SpotifyApi,
     token: &str,
@@ -753,11 +910,15 @@ async fn poll_playback_once(
     emit: &impl Fn(BackendEvent),
 ) {
     if let Ok(state) = api.get_playback_state(token).await {
-        if let Some(ref st) = state
-            && let Some(ref dev) = st.device
-            && dev.id.is_some()
-        {
-            *active_device_id = dev.id.clone();
+        match &state {
+            // A paused phone should not take over from this computer.
+            Some(st) if st.is_playing || !soloist::supported() => {
+                if let Some(id) = st.device.as_ref().and_then(|d| d.id.clone()) {
+                    *active_device_id = Some(id);
+                }
+            }
+            None if soloist::supported() => *active_device_id = None,
+            _ => {}
         }
         emit(BackendEvent::PlaybackUpdated(state));
     }

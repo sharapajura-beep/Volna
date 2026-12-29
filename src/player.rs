@@ -48,6 +48,7 @@ impl EmbeddedPlayer {
         &self,
         access_token: &str,
         device_name: &str,
+        playback: bool,
     ) -> Result<EmbeddedPlayerStatus> {
         self.stop().await;
 
@@ -59,6 +60,12 @@ impl EmbeddedPlayer {
 
         let session = Session::new(session_config, cache);
         let credentials = Credentials::with_access_token(access_token);
+        if !playback {
+            // Soloist plays the music, this session only reads the library.
+            session.connect(credentials, false).await?;
+            *self.session.lock().await = Some(session);
+            return Ok(EmbeddedPlayerStatus::Disconnected);
+        }
 
         let backend = audio_backend::find(None)
             .ok_or_else(|| anyhow!("No audio backend available (expected rodio)"))?;
@@ -137,20 +144,18 @@ impl EmbeddedPlayer {
         match command {
             PlayTrackInContext {
                 context_uri,
-                track_uris,
-                offset_uri,
+                tracks,
+                index,
             } => {
                 let options = LoadRequestOptions {
                     start_playing: true,
-                    playing_track: offset_uri.clone().map(PlayingTrack::Uri),
+                    playing_track: tracks.get(*index).cloned().map(PlayingTrack::Uri),
                     ..Default::default()
                 };
                 let request = if let Some(uri) = context_uri {
                     LoadRequest::from_context_uri(uri.clone(), options)
-                } else if let Some(tracks) = track_uris {
-                    LoadRequest::from_tracks(tracks.clone(), options)
                 } else {
-                    return Ok(false);
+                    LoadRequest::from_tracks(tracks.clone(), options)
                 };
                 spirc.activate()?;
                 spirc.load(request)?;
