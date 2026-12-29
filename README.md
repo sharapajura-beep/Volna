@@ -103,4 +103,8 @@ Pushing a `vX.Y.Z` tag that matches the version in `Cargo.toml` builds both inst
 - [Psst](https://github.com/jpochyla/psst) and [Spot](https://github.com/xou816/spot) for layout ideas, and [Open UI](https://github.com/openui/open-ui) for component behavior.
 - [Inter](https://github.com/rsms/inter) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), bundled under the [SIL Open Font License](assets/fonts).
 
+## License
+
+Volna is released under the [MIT license](LICENSE). Bundled fonts and the glass renderer keep their own licenses, linked above.
+
 Volna is an unofficial client and is not affiliated with or endorsed by Spotify.
