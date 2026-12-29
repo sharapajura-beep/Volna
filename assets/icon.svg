@@ -1,4 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0891b2"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">R</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Volna">
+<defs>
+<linearGradient id="Volnaglass" x2="0.35" y2="1">
+<stop stop-color="#0a4644"/>
+<stop offset="0.6" stop-color="#041d20"/>
+<stop offset="1" stop-color="#060a12"/>
+</linearGradient>
+<linearGradient id="Volnarim" x2=".42" y2="1">
+<stop stop-color="white" stop-opacity=".85"/>
+<stop offset=".26" stop-color="#62ffd0" stop-opacity=".18"/>
+<stop offset=".69" stop-color="#62ffd0" stop-opacity=".08"/>
+<stop offset="1" stop-color="#62ffd0" stop-opacity=".45"/>
+</linearGradient>
+<radialGradient id="Volnaglow" cx=".62" cy="1.15" r=".75">
+<stop stop-color="#62ffd0" stop-opacity=".52"/>
+<stop offset=".77" stop-color="#62ffd0" stop-opacity=".0"/>
+</radialGradient>
+<linearGradient id="Volnaink" x1=".2" y1="0" x2=".54" y2="1">
+<stop stop-color="#baffdf"/>
+<stop offset=".5" stop-color="#50f6bc"/>
+<stop offset="1" stop-color="#01cfa2"/>
+</linearGradient>
+<linearGradient id="Volnashade" x2="0" y2="1">
+<stop stop-color="#041d20" stop-opacity="0"/>
+<stop offset=".38" stop-color="#041d20" stop-opacity=".74"/>
+<stop offset=".94" stop-color="#01cfa2" stop-opacity="0"/>
+</linearGradient>
+<path id="Volnatile" d="M64 1C94 1 108 1 118 11S127 36 127 64 128 107 118 117 94 127 64 127 20 127 10 117 1 92 1 64 0 21 10 11 34 1 64 1Z"/>
+</defs>
+<use href="#Volnatile" fill="url(#Volnaglass)"/>
+<use href="#Volnatile" fill="url(#Volnaglow)" stroke="url(#Volnarim)" stroke-width="1.4"/>
+<g transform="translate(64 64) scale(0.835) translate(-64 -64)">
+<path d="M17 43C27 43 32 47 37 59L50 90C55 102 68 102 73 90L99 30" fill="none" stroke="url(#Volnaink)" stroke-width="15" stroke-linecap="round"/>
+<path d="M26 45C31 47 34 52 37 59L50 90C55 102 68 102 73 90L93 44" fill="none" stroke="url(#Volnashade)" stroke-width="15"/>
+<path d="M29 98L55 38C60 26 73 26 78 38L91 69C96 81 101 85 111 85" fill="none" stroke="url(#Volnaink)" stroke-width="15" stroke-linecap="round"/>
+</g>
 </svg>

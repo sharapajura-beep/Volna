@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Takt">
+<defs>
+<linearGradient id="Taktglass" x2="0.35" y2="1">
+<stop stop-color="#722723"/>
+<stop offset="0.6" stop-color="#2d0b12"/>
+<stop offset="1" stop-color="#060a12"/>
+</linearGradient>
+<linearGradient id="Taktrim" x2=".42" y2="1">
+<stop stop-color="white" stop-opacity=".85"/>
+<stop offset=".26" stop-color="#ff946a" stop-opacity=".18"/>
+<stop offset=".69" stop-color="#ff946a" stop-opacity=".08"/>
+<stop offset="1" stop-color="#ff946a" stop-opacity=".45"/>
+</linearGradient>
+<radialGradient id="Taktglow" cx=".62" cy="1.15" r=".75">
+<stop stop-color="#ff946a" stop-opacity=".52"/>
+<stop offset=".77" stop-color="#ff946a" stop-opacity=".0"/>
+</radialGradient>
+<linearGradient id="Taktink" x1=".2" y1="0" x2=".54" y2="1">
+<stop stop-color="#ffe5ab"/>
+<stop offset=".5" stop-color="#ff996e"/>
+<stop offset="1" stop-color="#ff5638"/>
+</linearGradient>
+<path id="Takttile" d="M64 1C94 1 108 1 118 11S127 36 127 64 128 107 118 117 94 127 64 127 20 127 10 117 1 92 1 64 0 21 10 11 34 1 64 1Z"/>
+</defs>
+<use href="#Takttile" fill="url(#Taktglass)"/>
+<use href="#Takttile" fill="url(#Taktglow)" stroke="url(#Taktrim)" stroke-width="1.4"/>
+<g transform="translate(64 64) scale(0.835) translate(-64 -64)">
+<g stroke="url(#Taktink)" stroke-width="15" stroke-linecap="round">
+<path d="M20 33V50M42 33V72M64 33V98M86 33V72M108 33V50"/>
+</g>
+</g>
+</svg>

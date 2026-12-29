@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Orbio">
+<defs>
+<linearGradient id="Orbioglass" x2="0.35" y2="1">
+<stop stop-color="#3b2876"/>
+<stop offset="0.6" stop-color="#160d35"/>
+<stop offset="1" stop-color="#060a12"/>
+</linearGradient>
+<linearGradient id="Orbiorim" x2=".42" y2="1">
+<stop stop-color="white" stop-opacity=".85"/>
+<stop offset=".26" stop-color="#c5a3ff" stop-opacity=".18"/>
+<stop offset=".69" stop-color="#c5a3ff" stop-opacity=".08"/>
+<stop offset="1" stop-color="#c5a3ff" stop-opacity=".45"/>
+</linearGradient>
+<radialGradient id="Orbioglow" cx=".62" cy="1.15" r=".75">
+<stop stop-color="#c5a3ff" stop-opacity=".52"/>
+<stop offset=".77" stop-color="#c5a3ff" stop-opacity=".0"/>
+</radialGradient>
+<linearGradient id="Orbioink" x1=".2" y1="0" x2=".54" y2="1">
+<stop stop-color="#f2dcff"/>
+<stop offset=".5" stop-color="#c6acff"/>
+<stop offset="1" stop-color="#9570ff"/>
+</linearGradient>
+<linearGradient id="Orbioorbit">
+<stop stop-color="#160d35" stop-opacity="0"/>
+<stop offset=".19" stop-color="#160d35"/>
+<stop offset=".80" stop-color="#160d35"/>
+<stop offset="1" stop-color="#160d35" stop-opacity="0"/>
+</linearGradient>
+<path id="Orbiotile" d="M64 1C94 1 108 1 118 11S127 36 127 64 128 107 118 117 94 127 64 127 20 127 10 117 1 92 1 64 0 21 10 11 34 1 64 1Z"/>
+</defs>
+<use href="#Orbiotile" fill="url(#Orbioglass)"/>
+<use href="#Orbiotile" fill="url(#Orbioglow)" stroke="url(#Orbiorim)" stroke-width="1.4"/>
+<g transform="translate(64 64) scale(0.835) translate(-64 -64)">
+<g transform="rotate(-32 64 64)">
+<ellipse cx="64" cy="64" rx="60" ry="21" fill="none" stroke="url(#Orbioink)" stroke-width="7.5"/>
+<circle cx="64" cy="64" r="44" fill="url(#Orbioink)"/>
+<circle cx="64" cy="64" r="10.5" fill="#100c28"/>
+<path d="M4 64A60 21 0 0 0 124 64" fill="none" stroke="url(#Orbioorbit)" stroke-width="9"/>
+<path d="M4 64A60 26 0 0 0 124 64" fill="none" stroke="url(#Orbioink)" stroke-width="7.5"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 116 116" role="img" aria-label="Orbio">
+<defs>
+<linearGradient id="Orbioink" x1=".2" y1="0" x2=".54" y2="1">
+<stop stop-color="#f2dcff"/>
+<stop offset=".5" stop-color="#c6acff"/>
+<stop offset="1" stop-color="#9570ff"/>
+</linearGradient>
+<linearGradient id="Orbioorbit">
+<stop stop-color="#160d35" stop-opacity="0"/>
+<stop offset=".19" stop-color="#160d35"/>
+<stop offset=".80" stop-color="#160d35"/>
+<stop offset="1" stop-color="#160d35" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<g transform="translate(64 64) scale(1) translate(-64 -64)">
+<g transform="rotate(-32 64 64)">
+<ellipse cx="64" cy="64" rx="60" ry="21" fill="none" stroke="url(#Orbioink)" stroke-width="7.5"/>
+<circle cx="64" cy="64" r="44" fill="url(#Orbioink)"/>
+<circle cx="64" cy="64" r="10.5" fill="#100c28"/>
+<path d="M4 64A60 21 0 0 0 124 64" fill="none" stroke="url(#Orbioorbit)" stroke-width="9"/>
+<path d="M4 64A60 26 0 0 0 124 64" fill="none" stroke="url(#Orbioink)" stroke-width="7.5"/>
+</g>
+</g>
+</svg>

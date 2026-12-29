@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 116 116" role="img" aria-label="Volna">
+<defs>
+<linearGradient id="Volnaink" x1=".2" y1="0" x2=".54" y2="1">
+<stop stop-color="#baffdf"/>
+<stop offset=".5" stop-color="#50f6bc"/>
+<stop offset="1" stop-color="#01cfa2"/>
+</linearGradient>
+<linearGradient id="Volnashade" x2="0" y2="1">
+<stop stop-color="#041d20" stop-opacity="0"/>
+<stop offset=".38" stop-color="#041d20" stop-opacity=".74"/>
+<stop offset=".94" stop-color="#01cfa2" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<g transform="translate(64 64) scale(1) translate(-64 -64)">
+<path d="M17 43C27 43 32 47 37 59L50 90C55 102 68 102 73 90L99 30" fill="none" stroke="url(#Volnaink)" stroke-width="15" stroke-linecap="round"/>
+<path d="M26 45C31 47 34 52 37 59L50 90C55 102 68 102 73 90L93 44" fill="none" stroke="url(#Volnashade)" stroke-width="15"/>
+<path d="M29 98L55 38C60 26 73 26 78 38L91 69C96 81 101 85 111 85" fill="none" stroke="url(#Volnaink)" stroke-width="15" stroke-linecap="round"/>
+</g>
+</svg>
